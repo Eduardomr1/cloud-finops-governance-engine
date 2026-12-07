@@ -1,0 +1,59 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import {
+  BillingImportRequest,
+  BillingImportResult,
+  BudgetsOverview,
+  BudgetStatus,
+  CostSummary,
+  CreateBudgetRequest,
+  Recommendation,
+} from '../models/finops.models';
+
+@Injectable({ providedIn: 'root' })
+export class FinOpsApiService {
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = '/api/v1';
+
+  getCostSummary(provider?: string, costCenterCode?: string): Observable<CostSummary> {
+    let params = new HttpParams();
+    if (provider && provider !== 'ALL') params = params.set('provider', provider);
+    if (costCenterCode && costCenterCode !== 'ALL') params = params.set('costCenterCode', costCenterCode);
+    return this.http.get<CostSummary>(`${this.baseUrl}/costs/summary`, { params });
+  }
+
+  getCostExportUrl(provider?: string, costCenterCode?: string): string {
+    const query = new URLSearchParams();
+    if (provider && provider !== 'ALL') query.set('provider', provider);
+    if (costCenterCode && costCenterCode !== 'ALL') query.set('costCenterCode', costCenterCode);
+    const qs = query.toString();
+    return qs ? `${this.baseUrl}/costs/export/csv?${qs}` : `${this.baseUrl}/costs/export/csv`;
+  }
+
+  getRecommendations(provider?: string, status?: string): Observable<Recommendation[]> {
+    let params = new HttpParams();
+    if (provider && provider !== 'ALL') params = params.set('provider', provider);
+    if (status && status !== 'ALL') params = params.set('status', status);
+    return this.http.get<Recommendation[]>(`${this.baseUrl}/recommendations`, { params });
+  }
+
+  applyRecommendation(id: string, appliedBy: string): Observable<Recommendation> {
+    return this.http.post<Recommendation>(`${this.baseUrl}/recommendations/${id}/apply`, { appliedBy });
+  }
+
+  getBudgetsOverview(year?: number, month?: number): Observable<BudgetsOverview> {
+    let params = new HttpParams();
+    if (year) params = params.set('year', year);
+    if (month) params = params.set('month', month);
+    return this.http.get<BudgetsOverview>(`${this.baseUrl}/budgets`, { params });
+  }
+
+  upsertBudget(payload: CreateBudgetRequest): Observable<BudgetStatus> {
+    return this.http.post<BudgetStatus>(`${this.baseUrl}/budgets`, payload);
+  }
+
+  importBilling(payload: BillingImportRequest): Observable<BillingImportResult> {
+    return this.http.post<BillingImportResult>(`${this.baseUrl}/billing/import`, payload);
+  }
+}
