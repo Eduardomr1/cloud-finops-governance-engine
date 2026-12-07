@@ -1,0 +1,38 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: finopscore-sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "FinOps_Strong!Password2026"
+    ports:
+      - "1433:1433"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'FinOps_Strong!Password2026' -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  finopscore-api:
+    build:
+      context: .
+      dockerfile: src/FinOpsCore.Api/Dockerfile
+    container_name: finopscore-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__FinOpsDb: "Server=sqlserver,1433;Database=FinOpsCore;User Id=sa;Password=FinOps_Strong!Password2026;TrustServerCertificate=True;"
+    ports:
+      - "5000:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  finopscore-web:
+    build:
+      context: ./src/FinOpsCore.Web
+      dockerfile: Dockerfile
+    container_name: finopscore-web
+    ports:
+      - "4200:80"
+    depends_on:
+      - finopscore-api
