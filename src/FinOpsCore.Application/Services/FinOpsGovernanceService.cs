@@ -1,0 +1,206 @@
+using FinOpsCore.Application.Abstractions;
+using FinOpsCore.Application.DTOs;
+using FinOpsCore.Domain.Entities;
+using FinOpsCore.Domain.Enums;
+using FinOpsCore.Domain.Services;
+
+namespace FinOpsCore.Application.Services;
+
+public sealed class FinOpsGovernanceService(
+    IFinOpsRepository repository,
+    ICostAnalyticsQueryService queryService,
+    FocusCsvParser csvParser,
+    CsvExportService csvExporter,
+    IdleResourceAnalyzer idleAnalyzer,
+    BudgetGovernanceService budgetGovernance,
+    IFinOpsMetrics metrics)
+{
+    public async Task<BillingImportResult> ImportBillingAsync(BillingImportRequest request, CancellationToken ct)
+    {
+        var existingBatch = await repository.GetImportBatchByKeyAsync(request.IdempotencyKey, ct);
+        if (existingBatch is not null)
+        {
+            return new BillingImportResult(
+                existingBatch.Id,
+                existingBatch.IdempotencyKey,
+                WasDuplicate: true,
+                existingBatch.RecordCount,
+                existingBatch.TotalBilledCost,
+                RecommendationsGenerated: 0,
+                AlertsTriggered: 0);
+        }
+
+        var records = !string.IsNullOrWhiteSpace(request.FocusCsvContent)
+            ? csvParser.Parse(request.FocusCsvContent)
+            : (request.Records ?? []);
+
+        if (records.Count == 0)
+            throw new InvalidOperationException("No valid FOCUS billing records were provided.");
+
+        var batchId = Guid.NewGuid();
+        var lineItems = new List<CostLineItem>(records.Count);
+
+        foreach (var rec in records)
+        {
+            if (!CloudProviderExtensions.TryParseCanonical(rec.Provider, out var canonicalProvider))
+                throw new InvalidOperationException($"Unsupported cloud provider '{rec.Provider}'. Allowed values: AWS, Azure, GCP.");
+
+            var providerName = canonicalProvider.ToCanonicalName();
+            var costCenter = await repository.GetOrCreateCostCenterAsync(rec.CostCenterCode, rec.CostCenterName, ct);
+            var account = await repository.GetOrCreateCloudAccountAsync(providerName, rec.ExternalAccountId, rec.AccountName, costCenter.Id, ct);
+
+            lineItems.Add(new CostLineItem
+            {
+                ImportBatchId = batchId,
+                CloudAccountId = account.Id,
+                CostCenterId = costCenter.Id,
+                BillingPeriodStart = rec.BillingPeriodStart,
+                BillingPeriodEnd = rec.BillingPeriodEnd,
+                Provider = providerName,
+                ServiceName = rec.ServiceName,
+                ServiceCategory = rec.ServiceCategory,
+                ResourceId = rec.ResourceId,
+                ResourceName = rec.ResourceName,
+                ResourceType = rec.ResourceType,
+                Region = rec.Region,
+                UsageQuantity = rec.UsageQuantity,
+                UsageUnit = rec.UsageUnit,
+                BilledCost = rec.BilledCost,
+                EffectiveCost = rec.EffectiveCost,
+                Currency = rec.Currency,
+                AvgCpuUtilizationPct = rec.AvgCpuUtilizationPct,
+                IsAttached = rec.IsAttached
+            });
+        }
+
+        var batch = new ImportBatch
+        {
+            Id = batchId,
+            IdempotencyKey = request.IdempotencyKey.Trim(),
+            SourceFormat = string.IsNullOrWhiteSpace(request.FocusCsvContent) ? "FOCUS_JSON" : "FOCUS_CSV",
+            RecordCount = lineItems.Count,
+            TotalBilledCost = lineItems.Sum(x => x.BilledCost)
+        };
+
+        await repository.AddImportBatchAsync(batch, lineItems, ct);
+
+        var recommendations = idleAnalyzer.Analyze(lineItems);
+        if (recommendations.Count > 0)
+            await repository.AddRecommendationsIfNewAsync(recommendations, ct);
+
+        await repository.SaveChangesAsync(ct);
+
+        foreach (var group in lineItems.GroupBy(x => x.Provider))
+            metrics.RecordBillingImport(group.Key, group.Count(), group.Sum(x => x.BilledCost));
+
+        var alertsCount = await EvaluateAllBudgetsAsync(ct);
+
+        return new BillingImportResult(
+            batch.Id,
+            batch.IdempotencyKey,
+            WasDuplicate: false,
+            batch.RecordCount,
+            batch.TotalBilledCost,
+            recommendations.Count,
+            alertsCount);
+    }
+
+    public Task<CostSummaryDto> GetCostSummaryAsync(string? provider, string? costCenterCode, CancellationToken ct) =>
+        queryService.GetCostSummaryAsync(provider, costCenterCode, ct);
+
+    public async Task<string> ExportCostCsvAsync(string? provider, string? costCenterCode, CancellationToken ct)
+    {
+        var items = await queryService.GetCostLineItemsForExportAsync(provider, costCenterCode, ct);
+        return csvExporter.ExportCostLineItems(items);
+    }
+
+    public Task<IReadOnlyList<RecommendationDto>> GetRecommendationsAsync(string? provider, string? status, CancellationToken ct) =>
+        repository.GetRecommendationsAsync(provider, status, ct);
+
+    public async Task<RecommendationDto?> ApplyRecommendationAsync(Guid id, ApplyRecommendationRequest request, CancellationToken ct)
+    {
+        var rec = await repository.GetRecommendationByIdAsync(id, ct);
+        if (rec is null)
+            return null;
+
+        var wasPending = rec.Status == RecommendationStatus.Pending;
+        rec.Apply(request.AppliedBy);
+        await repository.SaveChangesAsync(ct);
+
+        if (wasPending)
+            metrics.RecordRecommendationApplied(rec.Category.ToString(), rec.EstimatedMonthlySavingsUsd);
+
+        var all = await repository.GetRecommendationsAsync(null, null, ct);
+        return all.FirstOrDefault(x => x.Id == id);
+    }
+
+    public async Task<BudgetsOverviewDto> GetBudgetsOverviewAsync(int? year, int? month, CancellationToken ct)
+    {
+        var rows = await repository.GetBudgetsWithSpendAsync(year, month, ct);
+        var statuses = rows.Select(r =>
+        {
+            var eval = budgetGovernance.Evaluate(r.Budget, r.CostCenter, r.ActualSpend);
+            return new BudgetStatusDto(
+                r.Budget.Id,
+                r.CostCenter.Id,
+                r.CostCenter.Code,
+                r.CostCenter.Name,
+                r.Budget.PeriodYear,
+                r.Budget.PeriodMonth,
+                r.Budget.MonthlyLimitUsd,
+                decimal.Round(r.ActualSpend, 2, MidpointRounding.AwayFromZero),
+                eval.UtilizationPct,
+                eval.Status.ToString());
+        }).ToList();
+
+        var alerts = await repository.GetBudgetAlertsAsync(ct);
+        return new BudgetsOverviewDto(statuses, alerts);
+    }
+
+    public async Task<BudgetStatusDto> UpsertBudgetAsync(CreateBudgetRequest request, CancellationToken ct)
+    {
+        var costCenter = await repository.GetOrCreateCostCenterAsync(
+            request.CostCenterCode,
+            string.IsNullOrWhiteSpace(request.CostCenterName) ? request.CostCenterCode : request.CostCenterName,
+            ct);
+
+        var budget = await repository.UpsertBudgetAsync(
+            costCenter.Id,
+            request.PeriodYear,
+            request.PeriodMonth,
+            request.MonthlyLimitUsd,
+            request.WarningThresholdPct,
+            request.BreachThresholdPct,
+            ct);
+
+        await repository.SaveChangesAsync(ct);
+        await EvaluateAllBudgetsAsync(ct);
+
+        var overview = await GetBudgetsOverviewAsync(request.PeriodYear, request.PeriodMonth, ct);
+        return overview.Budgets.First(b => b.BudgetId == budget.Id);
+    }
+
+    private async Task<int> EvaluateAllBudgetsAsync(CancellationToken ct)
+    {
+        var rows = await repository.GetBudgetsWithSpendAsync(null, null, ct);
+        var alerts = new List<BudgetAlert>();
+
+        foreach (var (budget, costCenter, actualSpend) in rows)
+        {
+            var eval = budgetGovernance.Evaluate(budget, costCenter, actualSpend);
+            if (eval.TriggeredAlert is not null)
+            {
+                alerts.Add(eval.TriggeredAlert);
+                metrics.RecordBudgetAlert(eval.TriggeredAlert.Severity.ToString());
+            }
+        }
+
+        if (alerts.Count > 0)
+        {
+            await repository.AddBudgetAlertsIfNewAsync(alerts, ct);
+            await repository.SaveChangesAsync(ct);
+        }
+
+        return alerts.Count;
+    }
+}
