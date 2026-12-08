@@ -21,6 +21,9 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore FinOpsCore.sln
 
+      - name: Verify code formatting
+        run: dotnet format FinOpsCore.sln --verify-no-changes --no-restore
+
       - name: Build Release (0 warnings)
         run: dotnet build FinOpsCore.sln --configuration Release --no-restore
 
@@ -45,6 +48,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Lint Angular workspace
+        run: npx ng lint
 
       - name: Build production bundle
         run: npx ng build --configuration production
