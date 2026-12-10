@@ -24,6 +24,26 @@ public sealed class BillingController(
         var result = await governanceService.ImportBillingAsync(request, ct);
         return Ok(result);
     }
+
+    [HttpPost("import-file")]
+    [RequestSizeLimit(50_000_000)]
+    [ProducesResponseType<BillingImportResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ImportFileAsync(
+        [FromForm] string idempotencyKey,
+        IFormFile? file,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid IdempotencyKey", detail: "IdempotencyKey is required.");
+
+        if (file is null || file.Length == 0)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid CSV file", detail: "A non-empty FOCUS CSV file is required.");
+
+        await using var stream = file.OpenReadStream();
+        var result = await governanceService.ImportBillingStreamAsync(idempotencyKey, stream, ct);
+        return Ok(result);
+    }
 }
 
 [ApiController]
