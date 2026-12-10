@@ -79,4 +79,39 @@ public sealed class FinOpsApiIntegrationTests(FinOpsWebApplicationFactory factor
         var resp = await _client.PostAsJsonAsync("/api/v1/billing/import", new BillingImportRequest("", null, null));
         Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
     }
+
+    [Fact]
+    public async Task ImportFile_MultipartStream_Over10kRows_SucceedsAndIsIdempotent()
+    {
+        const int rowCount = 10005;
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("ProviderName,SubAccountId,SubAccountName,CostCenterCode,CostCenterName,BillingPeriodStart,BillingPeriodEnd,ServiceName,ServiceCategory,ResourceId,ResourceName,ResourceType,RegionName,ConsumedQuantity,ConsumedUnit,BilledCost,EffectiveCost,BillingCurrency,AvgCpuUtilizationPct,IsAttached");
+        for (var i = 0; i < rowCount; i++)
+        {
+            sb.AppendLine($"GCP,gcp-stream-01,gcp-stream,CC-STREAM,Streaming Ops,2026-12-01,2026-12-31,Compute Engine,Compute,vm-stream-{i},worker-{i},e2-medium,us-central1,1,Hours,0.50,0.40,USD,50.0,true");
+        }
+
+        var bytes = System.Text.Encoding.UTF8.GetBytes(sb.ToString());
+        using var form = new MultipartFormDataContent();
+        form.Add(new StringContent("stream-batch-10k"), "idempotencyKey");
+        form.Add(new ByteArrayContent(bytes), "file", "focus-10k.csv");
+
+        var resp = await _client.PostAsync("/api/v1/billing/import-file", form);
+        resp.EnsureSuccessStatusCode();
+        var result = await resp.Content.ReadFromJsonAsync<BillingImportResult>();
+
+        Assert.NotNull(result);
+        Assert.False(result!.WasDuplicate);
+        Assert.Equal(rowCount, result.RecordsImported);
+
+        using var dupForm = new MultipartFormDataContent();
+        dupForm.Add(new StringContent("stream-batch-10k"), "idempotencyKey");
+        dupForm.Add(new ByteArrayContent(bytes), "file", "focus-10k.csv");
+
+        var dupResp = await _client.PostAsync("/api/v1/billing/import-file", dupForm);
+        dupResp.EnsureSuccessStatusCode();
+        var dupResult = await dupResp.Content.ReadFromJsonAsync<BillingImportResult>();
+
+        Assert.True(dupResult!.WasDuplicate);
+    }
 }

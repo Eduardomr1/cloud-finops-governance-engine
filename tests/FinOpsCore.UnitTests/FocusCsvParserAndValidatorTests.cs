@@ -48,4 +48,37 @@ public sealed class FocusCsvParserAndValidatorTests
         var result = validator.Validate(new CreateBudgetRequest("CC-PLATFORM", "Platform", 2026, 12, 5000m, 95m, 80m));
         Assert.False(result.IsValid);
     }
+
+    [Fact]
+    public async Task ParseStreamAsync_LargeFocusCsv_StreamsAllRows()
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("ProviderName,SubAccountId,SubAccountName,CostCenterCode,CostCenterName,BillingPeriodStart,BillingPeriodEnd,ServiceName,ServiceCategory,ResourceId,ResourceName,ResourceType,RegionName,ConsumedQuantity,ConsumedUnit,BilledCost,EffectiveCost,BillingCurrency,AvgCpuUtilizationPct,IsAttached");
+        for (var i = 0; i < 10500; i++)
+        {
+            sb.AppendLine($"AWS,109876543210,aws-prod,CC-PLATFORM,Core Platform,2026-12-01,2026-12-31,Amazon EC2,Compute,i-{i},node-{i},m6i.large,us-east-1,1,Hours,1.50,1.25,USD,45.0,true");
+        }
+
+        await using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(sb.ToString()));
+        var parser = new FocusCsvParser();
+        var count = 0;
+        await foreach (var _ in parser.ParseStreamAsync(stream))
+            count++;
+
+        Assert.Equal(10500, count);
+    }
+
+    [Fact]
+    public async Task ParseStreamAsync_HeaderOnlyStream_ThrowsFormatException()
+    {
+        await using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("ProviderName,ServiceName,BilledCost\n"));
+        var parser = new FocusCsvParser();
+
+        await Assert.ThrowsAsync<FormatException>(async () =>
+        {
+            await foreach (var _ in parser.ParseStreamAsync(stream))
+            {
+            }
+        });
+    }
 }
