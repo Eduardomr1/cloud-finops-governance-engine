@@ -19,35 +19,55 @@ public sealed class FinOpsGovernanceService(
     {
         var existingBatch = await repository.GetImportBatchByKeyAsync(request.IdempotencyKey, ct);
         if (existingBatch is not null)
-        {
-            return new BillingImportResult(
-                existingBatch.Id,
-                existingBatch.IdempotencyKey,
-                WasDuplicate: true,
-                existingBatch.RecordCount,
-                existingBatch.TotalBilledCost,
-                RecommendationsGenerated: 0,
-                AlertsTriggered: 0);
-        }
+            return DuplicateResult(existingBatch);
 
         var records = !string.IsNullOrWhiteSpace(request.FocusCsvContent)
             ? csvParser.Parse(request.FocusCsvContent)
             : (request.Records ?? []);
 
-        if (records.Count == 0)
-            throw new InvalidOperationException("No valid FOCUS billing records were provided.");
+        var sourceFormat = string.IsNullOrWhiteSpace(request.FocusCsvContent) ? "FOCUS_JSON" : "FOCUS_CSV";
+        return await IngestRecordsAsync(request.IdempotencyKey, sourceFormat, ToAsyncEnumerable(records), ct);
+    }
 
+    public async Task<BillingImportResult> ImportBillingStreamAsync(string idempotencyKey, Stream csvStream, CancellationToken ct)
+    {
+        var existingBatch = await repository.GetImportBatchByKeyAsync(idempotencyKey, ct);
+        if (existingBatch is not null)
+            return DuplicateResult(existingBatch);
+
+        return await IngestRecordsAsync(idempotencyKey, "FOCUS_CSV", csvParser.ParseStreamAsync(csvStream, ct), ct);
+    }
+
+    private async Task<BillingImportResult> IngestRecordsAsync(
+        string idempotencyKey,
+        string sourceFormat,
+        IAsyncEnumerable<FocusBillingRecordInput> records,
+        CancellationToken ct)
+    {
         var batchId = Guid.NewGuid();
-        var lineItems = new List<CostLineItem>(records.Count);
+        var lineItems = new List<CostLineItem>();
+        var costCenterCache = new Dictionary<string, CostCenter>(StringComparer.OrdinalIgnoreCase);
+        var accountCache = new Dictionary<(string Provider, string ExternalId), CloudAccount>();
 
-        foreach (var rec in records)
+        await foreach (var rec in records.WithCancellation(ct))
         {
             if (!CloudProviderExtensions.TryParseCanonical(rec.Provider, out var canonicalProvider))
                 throw new InvalidOperationException($"Unsupported cloud provider '{rec.Provider}'. Allowed values: AWS, Azure, GCP.");
 
             var providerName = canonicalProvider.ToCanonicalName();
-            var costCenter = await repository.GetOrCreateCostCenterAsync(rec.CostCenterCode, rec.CostCenterName, ct);
-            var account = await repository.GetOrCreateCloudAccountAsync(providerName, rec.ExternalAccountId, rec.AccountName, costCenter.Id, ct);
+            var ccKey = rec.CostCenterCode.Trim().ToUpperInvariant();
+            if (!costCenterCache.TryGetValue(ccKey, out var costCenter))
+            {
+                costCenter = await repository.GetOrCreateCostCenterAsync(rec.CostCenterCode, rec.CostCenterName, ct);
+                costCenterCache[ccKey] = costCenter;
+            }
+
+            var accKey = (providerName, rec.ExternalAccountId.Trim());
+            if (!accountCache.TryGetValue(accKey, out var account))
+            {
+                account = await repository.GetOrCreateCloudAccountAsync(providerName, rec.ExternalAccountId, rec.AccountName, costCenter.Id, ct);
+                accountCache[accKey] = account;
+            }
 
             lineItems.Add(new CostLineItem
             {
@@ -73,11 +93,14 @@ public sealed class FinOpsGovernanceService(
             });
         }
 
+        if (lineItems.Count == 0)
+            throw new InvalidOperationException("No valid FOCUS billing records were provided.");
+
         var batch = new ImportBatch
         {
             Id = batchId,
-            IdempotencyKey = request.IdempotencyKey.Trim(),
-            SourceFormat = string.IsNullOrWhiteSpace(request.FocusCsvContent) ? "FOCUS_JSON" : "FOCUS_CSV",
+            IdempotencyKey = idempotencyKey.Trim(),
+            SourceFormat = sourceFormat,
             RecordCount = lineItems.Count,
             TotalBilledCost = lineItems.Sum(x => x.BilledCost)
         };
@@ -103,6 +126,24 @@ public sealed class FinOpsGovernanceService(
             batch.TotalBilledCost,
             recommendations.Count,
             alertsCount);
+    }
+
+    private static BillingImportResult DuplicateResult(ImportBatch existingBatch) =>
+        new(
+            existingBatch.Id,
+            existingBatch.IdempotencyKey,
+            WasDuplicate: true,
+            existingBatch.RecordCount,
+            existingBatch.TotalBilledCost,
+            RecommendationsGenerated: 0,
+            AlertsTriggered: 0);
+
+    private static async IAsyncEnumerable<FocusBillingRecordInput> ToAsyncEnumerable(IEnumerable<FocusBillingRecordInput> items)
+    {
+        foreach (var item in items)
+            yield return item;
+
+        await Task.CompletedTask;
     }
 
     public Task<CostSummaryDto> GetCostSummaryAsync(string? provider, string? costCenterCode, CancellationToken ct) =>
