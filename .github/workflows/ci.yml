@@ -30,6 +30,11 @@ jobs:
       - name: Run Unit & Integration Tests
         run: dotnet test FinOpsCore.sln --configuration Release --no-build --verbosity normal
 
+      - name: Verify EF Core Idempotent Migration Script
+        run: |
+          dotnet tool restore
+          dotnet ef migrations script --idempotent --project src/FinOpsCore.Infrastructure --startup-project src/FinOpsCore.Infrastructure --no-build --configuration Release -o /tmp/finops-migrations.sql
+
   angular-build-and-test:
     name: Angular 19 Build & Test
     runs-on: ubuntu-latest
