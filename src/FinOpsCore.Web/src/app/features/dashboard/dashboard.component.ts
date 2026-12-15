@@ -1,8 +1,9 @@
 import { CommonModule, CurrencyPipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CostSummary } from '../../core/models/finops.models';
+import { CostSummary, SpendAnomaly, SpendForecast } from '../../core/models/finops.models';
 import { FinOpsApiService } from '../../core/services/finops-api.service';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -31,6 +32,15 @@ import { FinOpsApiService } from '../../core/services/finops-api.service';
       </div>
     </div>
 
+    <div class="card sync-row">
+      <strong>Sync Cloud Connector</strong>
+      @for (p of connectorProviders; track p) {
+        <button class="btn" type="button" [disabled]="syncing() !== null" (click)="syncConnector(p)">
+          {{ syncing() === p ? 'Syncing ' + p + '...' : p }}
+        </button>
+      }
+    </div>
+
     @if (error()) {
       <div class="card error">{{ error() }}</div>
     }
@@ -52,6 +62,50 @@ import { FinOpsApiService } from '../../core/services/finops-api.service';
         <div class="card kpi">
           <span class="label">Active Budget Alerts</span>
           <strong class="value" [class.danger]="s.activeAlertsCount > 0">{{ s.activeAlertsCount }}</strong>
+        </div>
+      </section>
+
+      <section class="two-col section-gap">
+        @if (forecast(); as f) {
+          <div class="card forecast">
+            <h2>Monthly Spend Forecast</h2>
+            <div class="forecast-grid">
+              <div class="kpi">
+                <span class="label">Month-to-Date Spend</span>
+                <strong class="value" data-testid="mtd">{{ f.monthToDateSpendUsd | currency:'USD' }}</strong>
+              </div>
+              <div class="kpi">
+                <span class="label">Projected End-of-Month Spend</span>
+                <strong class="value" data-testid="projected">{{ f.projectedMonthEndSpendUsd | currency:'USD' }}</strong>
+              </div>
+              <div class="kpi">
+                <span class="label">Daily Burn Rate</span>
+                <strong class="value" data-testid="burn">{{ f.dailyRunRateUsd | currency:'USD' }}</strong>
+              </div>
+            </div>
+            <p class="muted">Day {{ f.elapsedDays }} of {{ f.totalDaysInMonth }}</p>
+          </div>
+        }
+        <div class="card">
+          <h2>Spend Anomalies</h2>
+          <table>
+            <thead>
+              <tr><th>Date</th><th>Provider</th><th>Service</th><th>Z-Score</th><th>Severity</th></tr>
+            </thead>
+            <tbody>
+              @for (a of anomalies(); track a.date + a.provider + a.serviceName) {
+                <tr>
+                  <td>{{ a.date }}</td>
+                  <td><span class="badge" [ngClass]="'badge-' + a.provider.toLowerCase()">{{ a.provider }}</span></td>
+                  <td>{{ a.serviceName }}</td>
+                  <td>{{ a.zScore | number:'1.2-2' }}</td>
+                  <td><span class="badge" [ngClass]="a.severity === 'Critical' || a.severity === 'High' ? 'badge-breach' : 'badge-warning'">{{ a.severity }}</span></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5" class="muted">No spend anomalies detected.</td></tr>
+              }
+            </tbody>
+          </table>
         </div>
       </section>
 
@@ -111,11 +165,20 @@ import { FinOpsApiService } from '../../core/services/finops-api.service';
     .bar-label { display: flex; justify-content: space-between; margin-bottom: 0.35rem; font-size: 0.9rem; }
     .bar-track { height: 10px; background: var(--surface-alt); border-radius: 999px; overflow: hidden; }
     .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+    .sync-row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .section-gap { margin-bottom: 1rem; }
+    .forecast-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; }
     .error { border-color: var(--danger); color: #fca5a5; margin-bottom: 1rem; }
   `],
 })
 export class DashboardComponent implements OnInit {
   private readonly api = inject(FinOpsApiService);
+  private readonly toast = inject(ToastService);
+
+  readonly connectorProviders = ['AWS', 'Azure', 'GCP'] as const;
+  readonly forecast = signal<SpendForecast | null>(null);
+  readonly anomalies = signal<SpendAnomaly[]>([]);
+  readonly syncing = signal<string | null>(null);
 
   readonly summary = signal<CostSummary | null>(null);
   readonly selectedProvider = signal<string>('ALL');
@@ -149,6 +212,26 @@ export class DashboardComponent implements OnInit {
     this.api.getCostSummary(this.selectedProvider(), this.selectedCostCenter()).subscribe({
       next: (data) => this.summary.set(data),
       error: () => this.error.set('Unable to load FinOps cost summary from API.'),
+    });
+    this.api.getForecast(this.selectedProvider()).subscribe({
+      next: (data) => this.forecast.set(data),
+      error: () => this.forecast.set(null),
+    });
+    this.api.getAnomalies(this.selectedProvider()).subscribe({
+      next: (data) => this.anomalies.set(data),
+      error: () => this.anomalies.set([]),
+    });
+  }
+
+  syncConnector(provider: string): void {
+    this.syncing.set(provider);
+    this.api.syncConnector(provider).subscribe({
+      next: (result) => {
+        this.syncing.set(null);
+        this.toast.showSuccess(`${provider} connector synced`, `${result.recordsImported} records imported.`);
+        this.loadSummary();
+      },
+      error: () => this.syncing.set(null),
     });
   }
 }

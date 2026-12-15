@@ -103,3 +103,26 @@ export interface BillingImportResult {
   recommendationsGenerated: number;
   alertsTriggered: number;
 }
+
+export interface SpendForecast {
+  year: number;
+  month: number;
+  provider?: string | null;
+  monthToDateSpendUsd: number;
+  elapsedDays: number;
+  totalDaysInMonth: number;
+  dailyRunRateUsd: number;
+  projectedMonthEndSpendUsd: number;
+  remainingProjectedSpendUsd: number;
+}
+
+export interface SpendAnomaly {
+  date: string;
+  provider: string;
+  serviceName: string;
+  actualSpendUsd: number;
+  meanUsd: number;
+  stdDevUsd: number;
+  zScore: number;
+  severity: string;
+}

@@ -9,6 +9,8 @@ import {
   CostSummary,
   CreateBudgetRequest,
   Recommendation,
+  SpendAnomaly,
+  SpendForecast,
 } from '../models/finops.models';
 
 @Injectable({ providedIn: 'root' })
@@ -40,6 +42,26 @@ export class FinOpsApiService {
 
   applyRecommendation(id: string, appliedBy: string): Observable<Recommendation> {
     return this.http.post<Recommendation>(`${this.baseUrl}/recommendations/${id}/apply`, { appliedBy });
+  }
+
+  getForecast(provider?: string): Observable<SpendForecast> {
+    let params = new HttpParams();
+    if (provider && provider !== 'ALL') params = params.set('provider', provider);
+    return this.http.get<SpendForecast>(`${this.baseUrl}/costs/forecast`, { params });
+  }
+
+  getAnomalies(provider?: string): Observable<SpendAnomaly[]> {
+    let params = new HttpParams();
+    if (provider && provider !== 'ALL') params = params.set('provider', provider);
+    return this.http.get<SpendAnomaly[]>(`${this.baseUrl}/costs/anomalies`, { params });
+  }
+
+  syncConnector(provider: string): Observable<BillingImportResult> {
+    return this.http.post<BillingImportResult>(`${this.baseUrl}/connectors/sync/${provider}`, {});
+  }
+
+  dismissRecommendation(id: string, dismissedBy: string, reason?: string): Observable<Recommendation> {
+    return this.http.post<Recommendation>(`${this.baseUrl}/recommendations/${id}/dismiss`, { dismissedBy, reason });
   }
 
   getBudgetsOverview(year?: number, month?: number): Observable<BudgetsOverview> {

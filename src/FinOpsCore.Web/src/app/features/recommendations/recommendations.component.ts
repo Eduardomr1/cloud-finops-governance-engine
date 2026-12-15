@@ -3,6 +3,7 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Recommendation } from '../../core/models/finops.models';
 import { FinOpsApiService } from '../../core/services/finops-api.service';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'app-recommendations',
@@ -66,8 +67,9 @@ import { FinOpsApiService } from '../../core/services/finops-api.service';
               <td>
                 @if (rec.status === 'Pending') {
                   <button class="btn" (click)="apply(rec)">Apply</button>
+                  <button class="btn btn-dismiss" (click)="dismiss(rec)">Dismiss</button>
                 } @else {
-                  <small class="muted">By {{ rec.appliedBy }}</small>
+                  <small class="muted">{{ rec.status === 'Dismissed' ? 'Dismissed' : 'By' }} {{ rec.appliedBy }}</small>
                 }
               </td>
             </tr>
@@ -88,6 +90,7 @@ import { FinOpsApiService } from '../../core/services/finops-api.service';
 })
 export class RecommendationsComponent implements OnInit {
   private readonly api = inject(FinOpsApiService);
+  private readonly toast = inject(ToastService);
 
   readonly recommendations = signal<Recommendation[]>([]);
   readonly providerFilter = signal<string>('ALL');
@@ -113,6 +116,16 @@ export class RecommendationsComponent implements OnInit {
     this.api.applyRecommendation(rec.id, 'finops-lead@finopscore.io').subscribe({
       next: (updated) => {
         this.recommendations.update((list) => list.map((item) => (item.id === updated.id ? updated : item)));
+        this.toast.showSuccess('Recommendation applied', updated.title);
+      },
+    });
+  }
+
+  dismiss(rec: Recommendation): void {
+    this.api.dismissRecommendation(rec.id, 'finops-lead@finopscore.io').subscribe({
+      next: (updated) => {
+        this.recommendations.update((list) => list.map((item) => (item.id === updated.id ? updated : item)));
+        this.toast.showSuccess('Recommendation dismissed', updated.title);
       },
     });
   }
