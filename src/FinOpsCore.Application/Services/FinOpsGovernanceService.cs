@@ -223,7 +223,7 @@ public sealed class FinOpsGovernanceService(
         return overview.Budgets.First(b => b.BudgetId == budget.Id);
     }
 
-    private async Task<int> EvaluateAllBudgetsAsync(CancellationToken ct)
+    public async Task<int> EvaluateAllBudgetsAsync(CancellationToken ct)
     {
         var rows = await repository.GetBudgetsWithSpendAsync(null, null, ct);
         var alerts = new List<BudgetAlert>();

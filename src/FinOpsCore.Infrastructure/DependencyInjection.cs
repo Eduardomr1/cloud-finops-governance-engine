@@ -1,7 +1,10 @@
 using FinOpsCore.Application.Abstractions;
+using FinOpsCore.Infrastructure.Connectors;
+using FinOpsCore.Infrastructure.Notifications;
 using FinOpsCore.Infrastructure.Observability;
 using FinOpsCore.Infrastructure.Persistence;
 using FinOpsCore.Infrastructure.Queries;
+using FinOpsCore.Infrastructure.Workers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +22,12 @@ public static class DependencyInjection
         services.AddScoped<IFinOpsRepository, FinOpsRepository>();
         services.AddScoped<ICostAnalyticsQueryService, CostAnalyticsQueryService>();
         services.AddSingleton<IFinOpsMetrics, FinOpsMetrics>();
+
+        services.AddSingleton<ICloudBillingConnector, AwsCurConnector>();
+        services.AddSingleton<ICloudBillingConnector, AzureCostManagementConnector>();
+        services.AddSingleton<ICloudBillingConnector, GcpBigQueryConnector>();
+        services.AddHostedService<BudgetEvaluationWorker>();
+
         return services;
     }
 }
