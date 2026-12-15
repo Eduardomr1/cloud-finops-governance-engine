@@ -1,0 +1,97 @@
+{
+    "refresh":  "30s",
+    "version":  1,
+    "panels":  [
+                   {
+                       "id":  1,
+                       "gridPos":  {
+                                       "y":  0,
+                                       "w":  12,
+                                       "x":  0,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "expr":  "increase(finops_billing_records_imported_total[1h])"
+                                       }
+                                   ],
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "${DS_PROMETHEUS}"
+                                      },
+                       "type":  "timeseries",
+                       "title":  "Billing Records Imported"
+                   },
+                   {
+                       "id":  2,
+                       "gridPos":  {
+                                       "y":  0,
+                                       "w":  12,
+                                       "x":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "expr":  "increase(finops_billing_cost_ingested_USD_total[1h])"
+                                       }
+                                   ],
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "${DS_PROMETHEUS}"
+                                      },
+                       "type":  "timeseries",
+                       "title":  "Cost Ingested (USD)"
+                   },
+                   {
+                       "id":  3,
+                       "gridPos":  {
+                                       "y":  8,
+                                       "w":  12,
+                                       "x":  0,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "expr":  "finops_recommendations_savings_monthly_USD_total"
+                                       }
+                                   ],
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "${DS_PROMETHEUS}"
+                                      },
+                       "type":  "timeseries",
+                       "title":  "Monthly Savings Recommended (USD)"
+                   },
+                   {
+                       "id":  4,
+                       "gridPos":  {
+                                       "y":  8,
+                                       "w":  12,
+                                       "x":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "expr":  "increase(finops_budgets_alerts_triggered_total[1h])"
+                                       }
+                                   ],
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "${DS_PROMETHEUS}"
+                                      },
+                       "type":  "timeseries",
+                       "title":  "Budget Alerts Triggered"
+                   }
+               ],
+    "uid":  "finopscore-api",
+    "time":  {
+                 "to":  "now",
+                 "from":  "now-24h"
+             },
+    "schemaVersion":  39,
+    "title":  "FinOps Core"
+}
