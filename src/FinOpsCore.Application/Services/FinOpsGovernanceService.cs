@@ -13,6 +13,7 @@ public sealed class FinOpsGovernanceService(
     CsvExportService csvExporter,
     IdleResourceAnalyzer idleAnalyzer,
     BudgetGovernanceService budgetGovernance,
+    CurrencyConverter currencyConverter,
     IFinOpsMetrics metrics)
 {
     public async Task<BillingImportResult> ImportBillingAsync(BillingImportRequest request, CancellationToken ct)
@@ -48,6 +49,7 @@ public sealed class FinOpsGovernanceService(
         var lineItems = new List<CostLineItem>();
         var costCenterCache = new Dictionary<string, CostCenter>(StringComparer.OrdinalIgnoreCase);
         var accountCache = new Dictionary<(string Provider, string ExternalId), CloudAccount>();
+        var exchangeRates = await repository.GetExchangeRatesToUsdAsync(ct);
 
         await foreach (var rec in records.WithCancellation(ct))
         {
@@ -85,9 +87,9 @@ public sealed class FinOpsGovernanceService(
                 Region = rec.Region,
                 UsageQuantity = rec.UsageQuantity,
                 UsageUnit = rec.UsageUnit,
-                BilledCost = rec.BilledCost,
-                EffectiveCost = rec.EffectiveCost,
-                Currency = rec.Currency,
+                BilledCost = currencyConverter.ConvertToUsd(rec.BilledCost, rec.Currency, exchangeRates),
+                EffectiveCost = currencyConverter.ConvertToUsd(rec.EffectiveCost, rec.Currency, exchangeRates),
+                Currency = "USD",
                 AvgCpuUtilizationPct = rec.AvgCpuUtilizationPct,
                 IsAttached = rec.IsAttached
             });

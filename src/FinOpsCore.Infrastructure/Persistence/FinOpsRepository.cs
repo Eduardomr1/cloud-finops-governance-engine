@@ -203,5 +203,22 @@ public sealed class FinOpsRepository(FinOpsDbContext db) : IFinOpsRepository
         return rows;
     }
 
+    public async Task<IReadOnlyDictionary<string, decimal>> GetExchangeRatesToUsdAsync(CancellationToken ct)
+    {
+        var rates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["USD"] = 1.000000m,
+            ["EUR"] = 1.085000m,
+            ["GBP"] = 1.270000m,
+            ["MXN"] = 0.050000m
+        };
+
+        var dbRates = await db.ExchangeRates.AsNoTracking().ToListAsync(ct);
+        foreach (var r in dbRates)
+            rates[r.CurrencyCode] = r.RateToUsd;
+
+        return rates;
+    }
+
     public Task SaveChangesAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
 }

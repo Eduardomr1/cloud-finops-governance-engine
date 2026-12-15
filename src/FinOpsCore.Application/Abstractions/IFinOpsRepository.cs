@@ -16,6 +16,7 @@ public interface IFinOpsRepository
     Task<IReadOnlyList<(Budget Budget, CostCenter CostCenter, decimal ActualSpend)>> GetBudgetsWithSpendAsync(int? year, int? month, CancellationToken ct);
     Task AddBudgetAlertsIfNewAsync(IReadOnlyList<BudgetAlert> alerts, CancellationToken ct);
     Task<IReadOnlyList<BudgetAlertDto>> GetBudgetAlertsAsync(CancellationToken ct);
+    Task<IReadOnlyDictionary<string, decimal>> GetExchangeRatesToUsdAsync(CancellationToken ct);
     Task SaveChangesAsync(CancellationToken ct);
 }
 

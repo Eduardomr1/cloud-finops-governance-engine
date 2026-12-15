@@ -13,6 +13,7 @@ public sealed class FinOpsDbContext(DbContextOptions<FinOpsDbContext> options) :
     public DbSet<Budget> Budgets => Set<Budget>();
     public DbSet<BudgetAlert> BudgetAlerts => Set<BudgetAlert>();
     public DbSet<OptimizationRecommendation> OptimizationRecommendations => Set<OptimizationRecommendation>();
+    public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -109,6 +110,15 @@ public sealed class FinOpsDbContext(DbContextOptions<FinOpsDbContext> options) :
             e.Property(x => x.EstimatedMonthlySavingsUsd).HasPrecision(18, 2);
             e.Property(x => x.EstimatedAnnualSavingsUsd).HasPrecision(18, 2);
             e.Property(x => x.AppliedBy).HasMaxLength(120);
+        });
+
+        modelBuilder.Entity<ExchangeRate>(e =>
+        {
+            e.ToTable("ExchangeRates");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.CurrencyCode).IsUnique();
+            e.Property(x => x.CurrencyCode).HasMaxLength(8).IsRequired();
+            e.Property(x => x.RateToUsd).HasPrecision(18, 6);
         });
     }
 }
