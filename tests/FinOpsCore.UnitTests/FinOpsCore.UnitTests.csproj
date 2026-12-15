@@ -13,5 +13,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\FinOpsCore.Domain\FinOpsCore.Domain.csproj" />
     <ProjectReference Include="..\..\src\FinOpsCore.Application\FinOpsCore.Application.csproj" />
+    <ProjectReference Include="..\..\src\FinOpsCore.Infrastructure\FinOpsCore.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
