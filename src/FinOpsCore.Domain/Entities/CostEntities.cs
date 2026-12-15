@@ -56,3 +56,12 @@ public sealed class CostLineItem
     public bool IsAttached { get; set; } = true;
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
+
+public sealed class ExchangeRate
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string CurrencyCode { get; set; }
+    public decimal RateToUsd { get; set; }
+    public DateOnly EffectiveDate { get; set; }
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+}

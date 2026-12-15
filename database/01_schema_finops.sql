@@ -141,3 +141,18 @@ BEGIN
     );
 END
 GO
+
+IF OBJECT_ID(N'dbo.ExchangeRates', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.ExchangeRates
+    (
+        Id            UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_ExchangeRates PRIMARY KEY DEFAULT NEWID(),
+        CurrencyCode  NVARCHAR(8)      NOT NULL,
+        RateToUsd     DECIMAL(18, 6)   NOT NULL,
+        EffectiveDate DATE             NOT NULL,
+        UpdatedAtUtc  DATETIME2(3)     NOT NULL CONSTRAINT DF_ExchangeRates_UpdatedAtUtc DEFAULT SYSUTCDATETIME(),
+        CONSTRAINT UQ_ExchangeRates_CurrencyCode UNIQUE (CurrencyCode),
+        CONSTRAINT CK_ExchangeRates_Rate CHECK (RateToUsd > 0)
+    );
+END
+GO

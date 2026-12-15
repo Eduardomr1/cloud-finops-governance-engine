@@ -74,3 +74,20 @@ WHEN NOT MATCHED THEN
     INSERT (Id, CloudAccountId, CostCenterId, ResourceId, Provider, ServiceName, Category, Severity, EstimatedMonthlySavingsUsd, EstimatedAnnualSavingsUsd, Rationale, Status)
     VALUES (src.Id, src.CloudAccountId, src.CostCenterId, src.ResourceId, src.Provider, src.ServiceName, src.Category, src.Severity, src.EstimatedMonthlySavingsUsd, src.EstimatedAnnualSavingsUsd, src.Rationale, src.Status);
 GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.ExchangeRates WHERE CurrencyCode = N'USD')
+    INSERT INTO dbo.ExchangeRates (Id, CurrencyCode, RateToUsd, EffectiveDate)
+    VALUES ('77777777-7777-7777-7777-777777777701', N'USD', 1.000000, '2026-12-01');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.ExchangeRates WHERE CurrencyCode = N'EUR')
+    INSERT INTO dbo.ExchangeRates (Id, CurrencyCode, RateToUsd, EffectiveDate)
+    VALUES ('77777777-7777-7777-7777-777777777702', N'EUR', 1.085000, '2026-12-01');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.ExchangeRates WHERE CurrencyCode = N'GBP')
+    INSERT INTO dbo.ExchangeRates (Id, CurrencyCode, RateToUsd, EffectiveDate)
+    VALUES ('77777777-7777-7777-7777-777777777703', N'GBP', 1.270000, '2026-12-01');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.ExchangeRates WHERE CurrencyCode = N'MXN')
+    INSERT INTO dbo.ExchangeRates (Id, CurrencyCode, RateToUsd, EffectiveDate)
+    VALUES ('77777777-7777-7777-7777-777777777704', N'MXN', 0.050000, '2026-12-01');
+GO
