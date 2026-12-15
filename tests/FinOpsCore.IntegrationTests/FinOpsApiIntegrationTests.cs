@@ -114,4 +114,23 @@ public sealed class FinOpsApiIntegrationTests(FinOpsWebApplicationFactory factor
 
         Assert.True(dupResult!.WasDuplicate);
     }
+
+    [Fact]
+    public async Task Import_MultiCurrency_NormalizesToUsd()
+    {
+        const string csv = """
+            ProviderName,SubAccountId,SubAccountName,CostCenterCode,CostCenterName,BillingPeriodStart,BillingPeriodEnd,ServiceName,ServiceCategory,ResourceId,ResourceName,ResourceType,RegionName,ConsumedQuantity,ConsumedUnit,BilledCost,EffectiveCost,BillingCurrency,AvgCpuUtilizationPct,IsAttached
+            AWS,acc-eu-1,aws-eu,CC-EMEA,EMEA Ops,2026-12-01,2026-12-31,Amazon EC2,Compute,i-eu-1,eu-node-1,m6i.large,eu-west-1,100,Hours,100.00,100.00,EUR,45.0,true
+            Azure,acc-mx-1,az-mx,CC-EMEA,EMEA Ops,2026-12-01,2026-12-31,Azure Storage,Storage,st-mx-1,mx-blob-1,Standard_LRS,mexicocentral,100,GB-Month,1000.00,1000.00,MXN,,true
+            GCP,acc-uk-1,gcp-uk,CC-EMEA,EMEA Ops,2026-12-01,2026-12-31,Cloud SQL,Databases,db-uk-1,uk-sql-1,db-custom-2,europe-west2,100,Hours,100.00,100.00,GBP,30.0,true
+            """;
+
+        var resp = await _client.PostAsJsonAsync("/api/v1/billing/import", new BillingImportRequest("fx-batch-001", csv, null));
+        resp.EnsureSuccessStatusCode();
+        var result = await resp.Content.ReadFromJsonAsync<BillingImportResult>();
+
+        Assert.NotNull(result);
+        // 100*1.085 + 1000*0.05 + 100*1.27 = 108.50 + 50.00 + 127.00 = 285.50 USD
+        Assert.Equal(285.5000m, result!.TotalBilledCost);
+    }
 }
