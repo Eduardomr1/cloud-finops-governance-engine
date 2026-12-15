@@ -1,6 +1,9 @@
+using FinOpsCore.Api.Extensions;
 using FinOpsCore.Api.Middleware;
 using FinOpsCore.Application;
+using FinOpsCore.Application.Abstractions;
 using FinOpsCore.Infrastructure;
+using FinOpsCore.Infrastructure.Notifications;
 using FinOpsCore.Infrastructure.Observability;
 using OpenTelemetry.Metrics;
 
@@ -8,6 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddFinOpsApplication();
 builder.Services.AddFinOpsInfrastructure(builder.Configuration);
+builder.Services.AddHttpClient<IAlertNotifier, WebhookAlertNotifier>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -23,6 +27,7 @@ builder.Services.AddSwaggerGen(c =>
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddFinOpsRateLimiting();
 
 builder.Services.AddCors(options =>
 {
@@ -50,8 +55,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("FinOpsWeb");
+app.UseRateLimiter();
 app.MapControllers();
 app.MapPrometheusScrapingEndpoint("/metrics");
+app.MapFinOpsHealthEndpoints();
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy", service = "FinOpsCore.Api" }));
 
 app.Run();

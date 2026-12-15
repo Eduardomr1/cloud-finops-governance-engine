@@ -1,13 +1,16 @@
 using System.Text;
+using FinOpsCore.Api.Extensions;
 using FinOpsCore.Application.DTOs;
 using FinOpsCore.Application.Services;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace FinOpsCore.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/billing")]
+[EnableRateLimiting(ObservabilityAndRateLimitExtensions.IngestRateLimitPolicyName)]
 public sealed class BillingController(
     FinOpsGovernanceService governanceService,
     IValidator<BillingImportRequest> validator) : ControllerBase
