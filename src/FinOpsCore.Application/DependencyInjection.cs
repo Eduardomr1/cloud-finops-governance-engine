@@ -13,9 +13,12 @@ public static class DependencyInjection
         services.AddSingleton<IdleResourceAnalyzer>();
         services.AddSingleton<BudgetGovernanceService>();
         services.AddSingleton<CurrencyConverter>();
+        services.AddSingleton<SpendAnomalyDetector>();
+        services.AddSingleton<MonthlySpendForecaster>();
         services.AddSingleton<FocusCsvParser>();
         services.AddSingleton<CsvExportService>();
         services.AddScoped<FinOpsGovernanceService>();
+        services.AddScoped<FinOpsAnalyticsService>();
         services.AddValidatorsFromAssemblyContaining<BillingImportRequestValidator>();
         return services;
     }
