@@ -59,4 +59,14 @@ public sealed class OptimizationRecommendation
         AppliedBy = appliedBy.Trim();
         AppliedAtUtc = DateTime.UtcNow;
     }
+
+    public void Dismiss(string dismissedBy)
+    {
+        if (string.IsNullOrWhiteSpace(dismissedBy))
+            throw new ArgumentException("Dismisser identifier is required.", nameof(dismissedBy));
+
+        Status = RecommendationStatus.Dismissed;
+        AppliedBy = dismissedBy.Trim();
+        AppliedAtUtc = DateTime.UtcNow;
+    }
 }
