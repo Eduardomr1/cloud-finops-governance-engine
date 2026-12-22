@@ -36,3 +36,14 @@ services:
       - "4200:80"
     depends_on:
       - finopscore-api
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: finopscore-prometheus
+    profiles: ["observability"]
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - finopscore-api

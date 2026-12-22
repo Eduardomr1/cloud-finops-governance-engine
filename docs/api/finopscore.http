@@ -1,0 +1,135 @@
+@baseUrl = http://localhost:5000
+@recommendationId = 00000000-0000-0000-0000-000000000000
+@alertId = 00000000-0000-0000-0000-000000000000
+
+### Health - Liveness Probe
+GET {{baseUrl}}/health/live
+Accept: application/json
+
+### Health - Readiness Probe (checks SQL Server connectivity)
+GET {{baseUrl}}/health/ready
+Accept: application/json
+
+### Observability - Prometheus Metrics
+GET {{baseUrl}}/metrics
+Accept: text/plain
+
+### Billing - Import FOCUS JSON Records
+POST {{baseUrl}}/api/v1/billing/import
+Content-Type: application/json
+
+{
+  "idempotencyKey": "http-sample-batch-2026-12-01",
+  "focusCsvContent": null,
+  "records": [
+    {
+      "provider": "AWS",
+      "externalAccountId": "111122223333",
+      "accountName": "AWS-Prod-Core",
+      "costCenterCode": "ENG-PLATFORM",
+      "costCenterName": "Platform Engineering",
+      "billingPeriodStart": "2026-12-01",
+      "billingPeriodEnd": "2026-12-31",
+      "serviceName": "AmazonEC2",
+      "serviceCategory": "Compute",
+      "resourceId": "i-0abc123456def7890",
+      "resourceName": "api-worker-01",
+      "resourceType": "m6i.large",
+      "region": "us-east-1",
+      "usageQuantity": 720,
+      "usageUnit": "Hours",
+      "billedCost": 140.00,
+      "effectiveCost": 140.00,
+      "currency": "USD",
+      "avgCpuUtilizationPct": 4.5,
+      "isAttached": true
+    }
+  ]
+}
+
+### Billing - Import FOCUS CSV File (multipart/form-data)
+POST {{baseUrl}}/api/v1/billing/import-file
+Content-Type: multipart/form-data; boundary=FinOpsBoundary
+
+--FinOpsBoundary
+Content-Disposition: form-data; name="idempotencyKey"
+
+http-csv-batch-2026-12-01
+--FinOpsBoundary
+Content-Disposition: form-data; name="file"; filename="focus-sample.csv"
+Content-Type: text/csv
+
+Provider,ExternalAccountId,AccountName,CostCenterCode,CostCenterName,BillingPeriodStart,BillingPeriodEnd,ServiceName,ServiceCategory,ResourceId,ResourceName,ResourceType,Region,UsageQuantity,UsageUnit,BilledCost,EffectiveCost,Currency,AvgCpuUtilizationPct,IsAttached
+AWS,111122223333,AWS-Prod-Core,ENG-PLATFORM,Platform Engineering,2026-12-01,2026-12-31,AmazonEBS,Storage,vol-0999888777666,orphan-vol-01,gp3,us-east-1,500,GB-Mo,40.00,40.00,USD,,false
+--FinOpsBoundary--
+
+### Connectors - Sync Cloud Provider Billing (AWS | Azure | GCP)
+POST {{baseUrl}}/api/v1/connectors/sync/AWS
+Accept: application/json
+
+### Costs - Executive Summary
+GET {{baseUrl}}/api/v1/costs/summary?provider=AWS
+Accept: application/json
+
+### Costs - Spend Forecast (Linear Regression)
+GET {{baseUrl}}/api/v1/costs/forecast?provider=AWS
+Accept: application/json
+
+### Costs - Spend Anomalies (Z-Score)
+GET {{baseUrl}}/api/v1/costs/anomalies?provider=AWS&threshold=2.0
+Accept: application/json
+
+### Costs - Paginated FOCUS Line Items
+GET {{baseUrl}}/api/v1/costs/line-items?provider=AWS&page=1&pageSize=25
+Accept: application/json
+
+### Costs - Export Executive CSV Report
+GET {{baseUrl}}/api/v1/costs/export/csv
+Accept: text/csv
+
+### Recommendations - List All (optional filters: provider, status)
+GET {{baseUrl}}/api/v1/recommendations?status=Pending
+Accept: application/json
+
+### Recommendations - Apply Optimization
+POST {{baseUrl}}/api/v1/recommendations/{{recommendationId}}/apply
+Content-Type: application/json
+
+{
+  "appliedBy": "finops-admin@company.com"
+}
+
+### Recommendations - Dismiss Optimization
+POST {{baseUrl}}/api/v1/recommendations/{{recommendationId}}/dismiss
+Content-Type: application/json
+
+{
+  "dismissedBy": "finops-admin@company.com",
+  "reason": "Covered by upcoming Savings Plan commitment"
+}
+
+### Recommendations - Savings Summary KPIs
+GET {{baseUrl}}/api/v1/recommendations/savings-summary
+Accept: application/json
+
+### Budgets - Get Overview & Alerts
+GET {{baseUrl}}/api/v1/budgets
+Accept: application/json
+
+### Budgets - Upsert Monthly Budget
+POST {{baseUrl}}/api/v1/budgets
+Content-Type: application/json
+
+{
+  "costCenterCode": "ENG-PLATFORM",
+  "costCenterName": "Platform Engineering",
+  "periodYear": 2026,
+  "periodMonth": 12,
+  "monthlyLimitUsd": 5000.00,
+  "warningThresholdPct": 80.0,
+  "breachThresholdPct": 100.0
+}
+
+### Budgets - Acknowledge Triggered Alert
+POST {{baseUrl}}/api/v1/budgets/alerts/{{alertId}}/acknowledge
+Accept: application/json
