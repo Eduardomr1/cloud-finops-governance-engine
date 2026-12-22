@@ -15,15 +15,7 @@ builder.Services.AddHttpClient<IAlertNotifier, WebhookAlertNotifier>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(c =>
-{
-    c.SwaggerDoc("v1", new()
-    {
-        Title = "FinOpsCore Governance Engine API",
-        Version = "v1",
-        Description = "Enterprise Multi-Cloud FinOps Ingestion, Idle Resource Analysis, and Budget Governance API"
-    });
-});
+builder.Services.AddFinOpsSwagger();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -46,6 +38,7 @@ builder.Services.AddOpenTelemetry()
 
 var app = builder.Build();
 
+app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
