@@ -5,9 +5,12 @@ import {
   BillingImportRequest,
   BillingImportResult,
   BudgetsOverview,
+  BudgetAlert,
   BudgetStatus,
+  CostLineItem,
   CostSummary,
   CreateBudgetRequest,
+  PagedResult,
   Recommendation,
   SpendAnomaly,
   SpendForecast,
@@ -77,5 +80,15 @@ export class FinOpsApiService {
 
   importBilling(payload: BillingImportRequest): Observable<BillingImportResult> {
     return this.http.post<BillingImportResult>(`${this.baseUrl}/billing/import`, payload);
+  }
+
+  getLineItems(provider?: string, page = 1, pageSize = 25): Observable<PagedResult<CostLineItem>> {
+    let params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    if (provider && provider !== 'ALL') params = params.set('provider', provider);
+    return this.http.get<PagedResult<CostLineItem>>(`${this.baseUrl}/costs/line-items`, { params });
+  }
+
+  acknowledgeAlert(id: string): Observable<BudgetAlert> {
+    return this.http.post<BudgetAlert>(`${this.baseUrl}/budgets/alerts/${id}/acknowledge`, {});
   }
 }

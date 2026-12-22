@@ -19,6 +19,7 @@ import { ToastContainerComponent } from './shared/toast-container.component';
           <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
           <a routerLink="/recommendations" routerLinkActive="active">Recommendations</a>
           <a routerLink="/budgets" routerLinkActive="active">Budgets & Alerts</a>
+          <a routerLink="/line-items" routerLinkActive="active">Cost Explorer</a>
           <a routerLink="/import" routerLinkActive="active">FOCUS Import</a>
         </nav>
       </header>

@@ -126,3 +126,35 @@ export interface SpendAnomaly {
   zScore: number;
   severity: string;
 }
+
+export interface CostLineItem {
+  id: string;
+  importBatchId: string;
+  cloudAccountId: string;
+  costCenterId: string;
+  billingPeriodStart: string;
+  billingPeriodEnd: string;
+  provider: string;
+  serviceName: string;
+  serviceCategory: string;
+  resourceId: string;
+  resourceName: string;
+  resourceType: string;
+  region: string;
+  usageQuantity: number;
+  usageUnit: string;
+  billedCost: number;
+  effectiveCost: number;
+  currency: string;
+  avgCpuUtilizationPct?: number | null;
+  isAttached: boolean;
+  createdAtUtc: string;
+}
+
+export interface PagedResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+}
