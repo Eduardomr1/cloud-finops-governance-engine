@@ -48,6 +48,16 @@ export interface Recommendation {
   appliedAtUtc?: string | null;
 }
 
+export interface SavingsSummary {
+  pendingMonthlyUsd: number;
+  realizedMonthlyUsd: number;
+  realizedAnnualUsd: number;
+  pendingCount: number;
+  appliedCount: number;
+  dismissedCount: number;
+  captureRatePct: number;
+}
+
 export interface BudgetStatus {
   budgetId: string;
   costCenterId: string;

@@ -1,14 +1,14 @@
-import { CommonModule, CurrencyPipe } from '@angular/common';
+import { CommonModule, CurrencyPipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Recommendation } from '../../core/models/finops.models';
+import { Recommendation, SavingsSummary } from '../../core/models/finops.models';
 import { FinOpsApiService } from '../../core/services/finops-api.service';
 import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'app-recommendations',
   standalone: true,
-  imports: [CommonModule, FormsModule, CurrencyPipe],
+  imports: [CommonModule, FormsModule, CurrencyPipe, DecimalPipe],
   template: `
     <div class="header-row">
       <div>
@@ -29,6 +29,27 @@ import { ToastService } from '../../core/services/toast.service';
         </select>
       </div>
     </div>
+
+    @if (savingsSummary(); as summary) {
+      <section class="kpi-grid" aria-label="Savings Summary">
+        <div class="card kpi" data-testid="kpi-pending-monthly">
+          <span class="label">Pending Monthly Savings</span>
+          <strong class="value">{{ summary.pendingMonthlyUsd | currency:'USD':'symbol':'1.2-2' }}</strong>
+        </div>
+        <div class="card kpi" data-testid="kpi-realized-monthly">
+          <span class="label">Realized Monthly Savings</span>
+          <strong class="value savings">{{ summary.realizedMonthlyUsd | currency:'USD':'symbol':'1.2-2' }}</strong>
+        </div>
+        <div class="card kpi" data-testid="kpi-realized-annual">
+          <span class="label">Realized Annual Savings</span>
+          <strong class="value savings">{{ summary.realizedAnnualUsd | currency:'USD':'symbol':'1.2-2' }}</strong>
+        </div>
+        <div class="card kpi" data-testid="kpi-capture-rate">
+          <span class="label">Savings Capture Rate %</span>
+          <strong class="value">{{ summary.captureRatePct | number:'1.1-1' }}%</strong>
+        </div>
+      </section>
+    }
 
     <div class="card">
       <table>
@@ -85,6 +106,10 @@ import { ToastService } from '../../core/services/toast.service';
     h1 { margin: 0; font-size: 1.5rem; }
     .muted { color: var(--muted); }
     .filters { display: flex; gap: 0.6rem; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .kpi { display: flex; flex-direction: column; gap: 0.4rem; }
+    .label { color: var(--muted); font-size: 0.82rem; text-transform: uppercase; }
+    .value { font-size: 1.6rem; }
     .savings { color: var(--success); font-weight: 600; }
   `],
 })
@@ -93,6 +118,7 @@ export class RecommendationsComponent implements OnInit {
   private readonly toast = inject(ToastService);
 
   readonly recommendations = signal<Recommendation[]>([]);
+  readonly savingsSummary = signal<SavingsSummary | null>(null);
   readonly providerFilter = signal<string>('ALL');
   readonly statusFilter = signal<string>('ALL');
 
@@ -104,6 +130,7 @@ export class RecommendationsComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.loadSavingsSummary();
   }
 
   load(): void {
@@ -112,11 +139,18 @@ export class RecommendationsComponent implements OnInit {
     });
   }
 
+  loadSavingsSummary(): void {
+    this.api.getSavingsSummary().subscribe({
+      next: (summary) => this.savingsSummary.set(summary),
+    });
+  }
+
   apply(rec: Recommendation): void {
     this.api.applyRecommendation(rec.id, 'finops-lead@finopscore.io').subscribe({
       next: (updated) => {
         this.recommendations.update((list) => list.map((item) => (item.id === updated.id ? updated : item)));
         this.toast.showSuccess('Recommendation applied', updated.title);
+        this.loadSavingsSummary();
       },
     });
   }
@@ -126,6 +160,7 @@ export class RecommendationsComponent implements OnInit {
       next: (updated) => {
         this.recommendations.update((list) => list.map((item) => (item.id === updated.id ? updated : item)));
         this.toast.showSuccess('Recommendation dismissed', updated.title);
+        this.loadSavingsSummary();
       },
     });
   }

@@ -12,6 +12,7 @@ import {
   CreateBudgetRequest,
   PagedResult,
   Recommendation,
+  SavingsSummary,
   SpendAnomaly,
   SpendForecast,
 } from '../models/finops.models';
@@ -41,6 +42,10 @@ export class FinOpsApiService {
     if (provider && provider !== 'ALL') params = params.set('provider', provider);
     if (status && status !== 'ALL') params = params.set('status', status);
     return this.http.get<Recommendation[]>(`${this.baseUrl}/recommendations`, { params });
+  }
+
+  getSavingsSummary(): Observable<SavingsSummary> {
+    return this.http.get<SavingsSummary>(`${this.baseUrl}/recommendations/savings-summary`);
   }
 
   applyRecommendation(id: string, appliedBy: string): Observable<Recommendation> {
