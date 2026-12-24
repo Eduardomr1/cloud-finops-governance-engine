@@ -1,10 +1,12 @@
 using FinOpsCore.Api.Extensions;
 using FinOpsCore.Api.Middleware;
+using FinOpsCore.Api.Security;
 using FinOpsCore.Application;
 using FinOpsCore.Application.Abstractions;
 using FinOpsCore.Infrastructure;
 using FinOpsCore.Infrastructure.Notifications;
 using FinOpsCore.Infrastructure.Observability;
+using Microsoft.AspNetCore.Authentication;
 using OpenTelemetry.Metrics;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,6 +22,9 @@ builder.Services.AddFinOpsSwagger();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddFinOpsRateLimiting();
+builder.Services.AddAuthentication(FinOpsRoleAuthHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, FinOpsRoleAuthHandler>(FinOpsRoleAuthHandler.SchemeName, _ => { });
+builder.Services.AddAuthorization();
 
 builder.Services.AddCors(options =>
 {
@@ -48,6 +53,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("FinOpsWeb");
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
 app.MapPrometheusScrapingEndpoint("/metrics");
