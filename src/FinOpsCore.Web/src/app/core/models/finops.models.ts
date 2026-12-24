@@ -168,3 +168,13 @@ export interface PagedResult<T> {
   totalCount: number;
   totalPages: number;
 }
+
+export interface CostCenterEfficiency {
+  costCenterCode: string;
+  costCenterName: string;
+  totalEffectiveSpendUsd: number;
+  pendingWasteUsd: number;
+  wasteRatioPct: number;
+  budgetUtilizationPct: number;
+  efficiencyGrade: 'A' | 'B' | 'C' | 'D' | string;
+}

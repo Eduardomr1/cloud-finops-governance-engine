@@ -1,7 +1,7 @@
 import { CommonModule, CurrencyPipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CostSummary, SpendAnomaly, SpendForecast } from '../../core/models/finops.models';
+import { CostCenterEfficiency, CostSummary, SpendAnomaly, SpendForecast } from '../../core/models/finops.models';
 import { FinOpsApiService } from '../../core/services/finops-api.service';
 import { ToastService } from '../../core/services/toast.service';
 
@@ -109,7 +109,7 @@ import { ToastService } from '../../core/services/toast.service';
         </div>
       </section>
 
-      <section class="two-col">
+      <section class="two-col section-gap">
         <div class="card">
           <h2>Spend by Cloud Provider</h2>
           @for (p of s.byProvider; track p.provider) {
@@ -146,6 +146,41 @@ import { ToastService } from '../../core/services/toast.service';
           </table>
         </div>
       </section>
+
+      <section class="card" data-testid="efficiency-leaderboard">
+        <h2>Cost Center Efficiency Leaderboard</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Cost Center</th>
+              <th>Effective Spend</th>
+              <th>Pending Waste</th>
+              <th>Waste Ratio</th>
+              <th>Budget Utilization</th>
+              <th>Grade</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (entry of efficiencyLeaderboard(); track entry.costCenterCode) {
+              <tr>
+                <td>
+                  <strong>{{ entry.costCenterCode }}</strong>
+                  <span class="muted"> — {{ entry.costCenterName }}</span>
+                </td>
+                <td>{{ entry.totalEffectiveSpendUsd | currency:'USD' }}</td>
+                <td>{{ entry.pendingWasteUsd | currency:'USD' }}</td>
+                <td>{{ entry.wasteRatioPct | number:'1.1-1' }}%</td>
+                <td>{{ entry.budgetUtilizationPct | number:'1.1-1' }}%</td>
+                <td>
+                  <span class="badge" [ngClass]="gradeBadgeClass(entry.efficiencyGrade)">{{ entry.efficiencyGrade }}</span>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="muted">No cost center efficiency data available.</td></tr>
+            }
+          </tbody>
+        </table>
+      </section>
     }
   `,
   styles: [`
@@ -169,6 +204,10 @@ import { ToastService } from '../../core/services/toast.service';
     .section-gap { margin-bottom: 1rem; }
     .forecast-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; }
     .error { border-color: var(--danger); color: #fca5a5; margin-bottom: 1rem; }
+    .badge-grade-a { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+    .badge-grade-b { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+    .badge-grade-c { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+    .badge-grade-d { background: rgba(239, 68, 68, 0.16); color: #f87171; }
   `],
 })
 export class DashboardComponent implements OnInit {
@@ -178,6 +217,7 @@ export class DashboardComponent implements OnInit {
   readonly connectorProviders = ['AWS', 'Azure', 'GCP'] as const;
   readonly forecast = signal<SpendForecast | null>(null);
   readonly anomalies = signal<SpendAnomaly[]>([]);
+  readonly efficiencyLeaderboard = signal<CostCenterEfficiency[]>([]);
   readonly syncing = signal<string | null>(null);
 
   readonly summary = signal<CostSummary | null>(null);
@@ -221,6 +261,23 @@ export class DashboardComponent implements OnInit {
       next: (data) => this.anomalies.set(data),
       error: () => this.anomalies.set([]),
     });
+    this.api.getEfficiencyLeaderboard().subscribe({
+      next: (data) => this.efficiencyLeaderboard.set(data),
+      error: () => this.efficiencyLeaderboard.set([]),
+    });
+  }
+
+  gradeBadgeClass(grade: string): string {
+    switch (grade.toUpperCase()) {
+      case 'A':
+        return 'badge-grade-a';
+      case 'B':
+        return 'badge-grade-b';
+      case 'C':
+        return 'badge-grade-c';
+      default:
+        return 'badge-grade-d';
+    }
   }
 
   syncConnector(provider: string): void {

@@ -7,6 +7,7 @@ import {
   BudgetsOverview,
   BudgetAlert,
   BudgetStatus,
+  CostCenterEfficiency,
   CostLineItem,
   CostSummary,
   CreateBudgetRequest,
@@ -95,5 +96,9 @@ export class FinOpsApiService {
 
   acknowledgeAlert(id: string): Observable<BudgetAlert> {
     return this.http.post<BudgetAlert>(`${this.baseUrl}/budgets/alerts/${id}/acknowledge`, {});
+  }
+
+  getEfficiencyLeaderboard(): Observable<CostCenterEfficiency[]> {
+    return this.http.get<CostCenterEfficiency[]>(`${this.baseUrl}/costs/efficiency-leaderboard`);
   }
 }

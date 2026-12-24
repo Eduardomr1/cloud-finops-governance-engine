@@ -38,6 +38,45 @@ const anomaly = {
   severity: 'Critical',
 };
 
+const leaderboard = [
+  {
+    costCenterCode: 'CC-PLATFORM',
+    costCenterName: 'Platform Engineering',
+    totalEffectiveSpendUsd: 1100,
+    pendingWasteUsd: 40,
+    wasteRatioPct: 3.6,
+    budgetUtilizationPct: 55.0,
+    efficiencyGrade: 'A',
+  },
+  {
+    costCenterCode: 'CC-DATA',
+    costCenterName: 'Data Analytics',
+    totalEffectiveSpendUsd: 2400,
+    pendingWasteUsd: 300,
+    wasteRatioPct: 12.5,
+    budgetUtilizationPct: 82.0,
+    efficiencyGrade: 'B',
+  },
+  {
+    costCenterCode: 'CC-ML',
+    costCenterName: 'Machine Learning',
+    totalEffectiveSpendUsd: 3200,
+    pendingWasteUsd: 800,
+    wasteRatioPct: 25.0,
+    budgetUtilizationPct: 95.0,
+    efficiencyGrade: 'C',
+  },
+  {
+    costCenterCode: 'CC-LEGACY',
+    costCenterName: 'Legacy Ops',
+    totalEffectiveSpendUsd: 1800,
+    pendingWasteUsd: 900,
+    wasteRatioPct: 50.0,
+    budgetUtilizationPct: 112.0,
+    efficiencyGrade: 'D',
+  },
+];
+
 describe('DashboardComponent', () => {
   let httpMock: HttpTestingController;
 
@@ -51,11 +90,12 @@ describe('DashboardComponent', () => {
 
   afterEach(() => httpMock.verify());
 
-  function flushAll(extra: { forecast?: unknown; anomalies?: unknown[]; query?: string } = {}) {
+  function flushAll(extra: { forecast?: unknown; anomalies?: unknown[]; leaderboard?: unknown[]; query?: string } = {}) {
     const q = extra.query ?? '';
     httpMock.expectOne(`/api/v1/costs/summary${q}`).flush(summary());
     httpMock.expectOne(`/api/v1/costs/forecast${q}`).flush(extra.forecast ?? forecast);
     httpMock.expectOne(`/api/v1/costs/anomalies${q}`).flush(extra.anomalies ?? [anomaly]);
+    httpMock.expectOne('/api/v1/costs/efficiency-leaderboard').flush(extra.leaderboard ?? leaderboard);
   }
 
   it('should load cost summary and compute export URL', () => {
@@ -90,17 +130,41 @@ describe('DashboardComponent', () => {
     expect(el.textContent).toContain('Critical');
   });
 
-  it('should show empty anomalies and tolerate forecast/anomaly errors', () => {
+  it('should show empty anomalies and tolerate forecast/anomaly/leaderboard errors', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     httpMock.expectOne('/api/v1/costs/summary').flush(summary());
     httpMock.expectOne('/api/v1/costs/forecast').flush('x', { status: 500, statusText: 'err' });
     httpMock.expectOne('/api/v1/costs/anomalies').flush('x', { status: 500, statusText: 'err' });
+    httpMock.expectOne('/api/v1/costs/efficiency-leaderboard').flush('x', { status: 500, statusText: 'err' });
     fixture.detectChanges();
 
     expect(fixture.componentInstance.forecast()).toBeNull();
     expect(fixture.componentInstance.anomalies()).toEqual([]);
+    expect(fixture.componentInstance.efficiencyLeaderboard()).toEqual([]);
     expect(fixture.nativeElement.textContent).toContain('No spend anomalies detected.');
+    expect(fixture.nativeElement.textContent).toContain('No cost center efficiency data available.');
+  });
+
+  it('should load and render cost center efficiency leaderboard with grade badges', () => {
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    flushAll();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.efficiencyLeaderboard().length).toBe(4);
+    const section: HTMLElement | null = fixture.nativeElement.querySelector('[data-testid="efficiency-leaderboard"]');
+    expect(section).not.toBeNull();
+    expect(section?.textContent).toContain('Cost Center Efficiency Leaderboard');
+    expect(section?.textContent).toContain('CC-PLATFORM');
+    expect(section?.textContent).toContain('Platform Engineering');
+    expect(section?.textContent).toContain('$1,100.00');
+    expect(section?.textContent).toContain('3.6%');
+    expect(section?.textContent).toContain('55.0%');
+    expect(section?.querySelector('.badge-grade-a')?.textContent?.trim()).toBe('A');
+    expect(section?.querySelector('.badge-grade-b')?.textContent?.trim()).toBe('B');
+    expect(section?.querySelector('.badge-grade-c')?.textContent?.trim()).toBe('C');
+    expect(section?.querySelector('.badge-grade-d')?.textContent?.trim()).toBe('D');
   });
 
   it('should sync connector, show toast and reload data', () => {
