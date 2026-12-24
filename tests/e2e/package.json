@@ -1,0 +1,17 @@
+{
+  "name": "finops-core-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright end-to-end smoke test suite for FinOpsCore Web SPA",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}
