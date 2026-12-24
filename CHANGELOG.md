@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-24
+
+### Added
+
+- **RBAC Auth Handler:**
+  - Role-based access control authentication handler and policy enforcement across API endpoints.
+- **Cost Center Efficiency Leaderboard:**
+  - Cost-center efficiency ranking and leaderboard view comparing spend efficiency, realized savings, and budget governance across teams.
+- **Playwright E2E Test Suite (`tests/e2e/`):**
+  - Added `@playwright/test` configuration (`tests/e2e/playwright.config.ts`) and TypeScript smoke suite (`tests/e2e/finops.spec.ts`) covering Dashboard, Cost Explorer, Recommendations, Budgets & Alerts, and FOCUS Billing Import flows.
+- **CI Security Scan:**
+  - Added `Check vulnerable NuGet packages` (`dotnet list FinOpsCore.sln package --vulnerable --include-transitive`) to the `.NET 9 Build & Test` GitHub Actions job.
+
 ## [1.0.0] - 2026-12-23
 
 ### Added
