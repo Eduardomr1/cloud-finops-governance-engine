@@ -16,8 +16,10 @@ public static class DependencyInjection
         services.AddSingleton<SpendAnomalyDetector>();
         services.AddSingleton<MonthlySpendForecaster>();
         services.AddSingleton<CommitmentUtilizationAnalyzer>();
+        services.AddSingleton<BudgetBurnRateSimulator>();
         services.AddSingleton<FocusCsvParser>();
         services.AddSingleton<CsvExportService>();
+        services.AddSingleton<AuditBundleExportService>();
         services.AddScoped<FinOpsGovernanceService>();
         services.AddScoped<FinOpsAnalyticsService>();
         services.AddValidatorsFromAssemblyContaining<BillingImportRequestValidator>();
