@@ -178,3 +178,42 @@ export interface CostCenterEfficiency {
   budgetUtilizationPct: number;
   efficiencyGrade: 'A' | 'B' | 'C' | 'D' | string;
 }
+
+export interface CommitmentBreakdownItem {
+  provider: string;
+  serviceCategory: string;
+  costCenterCode: string;
+  costCenterName: string;
+  eligibleEffectiveSpendUsd: number;
+  committedSpendUsd: number;
+  onDemandSpendUsd: number;
+  committedCapacityUsd: number;
+  unusedCommitmentUsd: number;
+  realizedDiscountUsd: number;
+  coveragePct: number;
+  utilizationPct: number;
+  recommendedAction: 'ReallocateCommitment' | 'PurchaseSavingsPlan' | 'Optimal' | string;
+  estimatedMonthlySavingsOpportunityUsd: number;
+}
+
+export interface CommitmentReallocationRecommendation {
+  provider: string;
+  serviceCategory: string;
+  sourceCostCenterCode: string;
+  targetCostCenterCode: string;
+  reallocatableMonthlyUsd: number;
+  actionSummary: string;
+}
+
+export interface CommitmentUtilizationReport {
+  totalEligibleEffectiveSpendUsd: number;
+  committedSpendUsd: number;
+  onDemandSpendUsd: number;
+  totalCommittedCapacityUsd: number;
+  totalCommitmentWasteUsd: number;
+  totalRealizedDiscountUsd: number;
+  overallCoveragePct: number;
+  overallUtilizationPct: number;
+  breakdown: CommitmentBreakdownItem[];
+  reallocationRecommendations: CommitmentReallocationRecommendation[];
+}

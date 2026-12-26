@@ -7,6 +7,7 @@ import {
   BudgetsOverview,
   BudgetAlert,
   BudgetStatus,
+  CommitmentUtilizationReport,
   CostCenterEfficiency,
   CostLineItem,
   CostSummary,
@@ -100,5 +101,12 @@ export class FinOpsApiService {
 
   getEfficiencyLeaderboard(): Observable<CostCenterEfficiency[]> {
     return this.http.get<CostCenterEfficiency[]>(`${this.baseUrl}/costs/efficiency-leaderboard`);
+  }
+
+  getCommitmentUtilization(provider?: string, costCenterCode?: string): Observable<CommitmentUtilizationReport> {
+    let params = new HttpParams();
+    if (provider && provider !== 'ALL') params = params.set('provider', provider);
+    if (costCenterCode && costCenterCode !== 'ALL') params = params.set('costCenterCode', costCenterCode);
+    return this.http.get<CommitmentUtilizationReport>(`${this.baseUrl}/commitments/utilization`, { params });
   }
 }

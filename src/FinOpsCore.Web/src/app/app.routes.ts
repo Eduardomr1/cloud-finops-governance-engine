@@ -16,6 +16,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/budgets/budgets.component').then((m) => m.BudgetsComponent),
   },
   {
+    path: 'commitments',
+    loadComponent: () => import('./features/commitments/commitments.component').then((m) => m.CommitmentsComponent),
+  },
+  {
     path: 'line-items',
     loadComponent: () => import('./features/line-items/line-items.component').then((m) => m.LineItemsComponent),
   },
