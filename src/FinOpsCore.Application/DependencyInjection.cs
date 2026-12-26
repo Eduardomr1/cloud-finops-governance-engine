@@ -15,6 +15,7 @@ public static class DependencyInjection
         services.AddSingleton<CurrencyConverter>();
         services.AddSingleton<SpendAnomalyDetector>();
         services.AddSingleton<MonthlySpendForecaster>();
+        services.AddSingleton<CommitmentUtilizationAnalyzer>();
         services.AddSingleton<FocusCsvParser>();
         services.AddSingleton<CsvExportService>();
         services.AddScoped<FinOpsGovernanceService>();
