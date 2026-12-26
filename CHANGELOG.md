@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-25
+
+### Added
+
+- **Canonical Domain Glossary & ADR Alignment:**
+  - Added root `GLOSSARY.md` defining canonical FOCUS / FinOps domain vocabulary (`Cost Line Item`, `Cost Center`, `Efficiency Grade`, `Budget Alert`, `Anomaly Window`, `FX Rate Snapshot`, `Governance Policy`, `Chargeback`, `Showback`, `Commitment`, `Commitment Utilization`, `Commitment Coverage`).
+  - Aligned `AGENTS.md` and `docs/agents/domain.md` to reference `docs/architecture/ADR-*.md` directly.
+- **Commitment & RI/Savings Plan Utilization Engine:**
+  - Added `CommitmentUtilizationAnalyzer` in `FinOpsCore.Domain` computing commitment coverage, utilization, unused commitment waste, realized discounts, and cross-cost-center reallocation recommendations.
+  - Exposed `GET /api/v1/commitments/utilization` and `POST /api/v1/commitments/utilization/evaluate` in `CommitmentsController`.
+  - Added standalone Angular 19 `CommitmentsComponent` (`/commitments`) displaying KPIs, reallocation recommendations, and coverage/utilization breakdown.
+- **Budget Forecast & Burn-Rate Alert Simulator:**
+  - Added `BudgetBurnRateSimulator` in `FinOpsCore.Domain` integrating `MonthlySpendForecaster` and `SpendAnomalyDetector` (`ADR-002`) with 95% confidence bounds and 80%/100%/120% threshold alerts (`Warning`, `Breach`, `Critical`).
+  - Exposed `GET /api/v1/budgets/burn-rate-simulation` in `BudgetSimulationController`.
+- **FOCUS CSV / JSON Audit Bundle Export:**
+  - Added `AuditBundleExportService` and `GET /api/v1/costs/export/audit-bundle` supporting `format=json|csv`, `costCenterCode`, `provider`, and target `currency` FX conversion with deterministic row ordering and shared `X-Audit-Checksum-Sha256` verification.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added
